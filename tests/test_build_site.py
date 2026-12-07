@@ -49,6 +49,19 @@ def test_build_recent_includes_committee(tmp_path, monkeypatch):
     assert "|" not in payload["emails"][0]["preview"]
 
 
+def test_build_recent_includes_unique_id_for_search_links(tmp_path, monkeypatch):
+    import build_site
+    now = datetime.now(timezone.utc)
+    d = now.date()
+    path = tmp_path / f"{d.year:04d}" / f"{d.month:02d}" / f"{d.year:04d}-{d.month:02d}-{d.day:02d}.jsonl"
+    _write_jsonl(path, [{"date": (now - timedelta(minutes=5)).isoformat(), "unique_id": "abc123", "subject": "Hi"}])
+    monkeypatch.setattr(build_site, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(build_site, "DOCS_DIR", tmp_path / "docs")
+    build_site.build_recent()
+    payload = json.loads((tmp_path / "docs" / "recent.json").read_text())
+    assert payload["emails"][0]["id"] == "abc123"
+
+
 def test_compute_stats_counts_basic(tmp_path, monkeypatch):
     # Two days, two years
     _write_jsonl(tmp_path / "2024" / "01" / "2024-01-15.jsonl", [
@@ -532,6 +545,24 @@ def test_dashboard_links_committees_and_shows_committee_charts():
     assert "Share of email by committee rank" in html
     assert "New committees per year" in html
     assert "3 committees have sent email" in html
+
+
+def test_dashboard_has_search_form_and_full_email_links():
+    import build_site
+    stats = {
+        "total_records": 100, "disclaimer_count": 50, "unique_domains": 1,
+        "party_counts": {"D": 40, "R": 40, "OTH": 10, "unknown": 10},
+        "by_year": {"2026": {"total": 100, "D": 40, "R": 40, "OTH": 10, "unknown": 10, "disclaimer": 50}},
+        "top_domains": [("a.com", 5)], "keyword_daily": {}, "all_dates": [],
+        "committees": _result_with_totals([50, 30, 20]),
+    }
+    recent = {"count": 0, "end_iso": "2026-10-02T00:00:00+00:00", "emails": []}
+
+    html = build_site.generate_dashboard_html(stats, {}, recent)
+
+    assert f'action="{build_site.SEARCH_URL}/emails/search"' in html
+    assert 'name="q"' in html
+    assert f'{build_site.SEARCH_URL}/emails/emails/' in html
 
 
 def test_generate_domains_page_shell_and_data_contract():

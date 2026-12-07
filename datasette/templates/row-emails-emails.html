@@ -1,0 +1,54 @@
+{% extends "row.html" %}
+
+{% block extra_head %}
+{{- super() -}}
+<style>
+.email-fields { display: grid; grid-template-columns: max-content 1fr; gap: 0.3em 1.2em; max-width: 60em; }
+.email-fields dt { font-weight: bold; color: #555; }
+.email-fields dd { margin: 0; overflow-wrap: anywhere; }
+#email-body { white-space: pre-wrap; max-width: 60em; border-top: 1px solid #ccc; padding-top: 1em; overflow-wrap: anywhere; }
+</style>
+{% endblock %}
+
+{% block content %}
+{% set cells = display_rows[0] %}
+{% set subject = (cells|selectattr("column", "equalto", "subject")|first).raw %}
+<h1 style="padding-left: 10px; border-left: 10px solid #{{ database_color(database) }}">{{ subject or "(no subject)" }}</h1>
+
+<p>This data as {% for name, url in renderers.items() %}<a href="{{ url }}">{{ name }}</a>{{ ", " if not loop.last }}{% endfor %}</p>
+
+<dl class="email-fields">
+{% for cell in cells %}
+  {% if cell.column != "subject" %}
+  <dt>{{ cell.column }}</dt><dd>{{ cell.value }}</dd>
+  {% endif %}
+{% endfor %}
+</dl>
+
+{% if foreign_key_tables %}
+<h2>Links in this email</h2>
+<ul>
+  {% for other in foreign_key_tables %}
+  <li><a href="{{ other.link }}">{{ "{:,}".format(other.count) }} link{% if other.count != 1 %}s{% endif %}</a> listed in {{ other.other_table }}</li>
+  {% endfor %}
+</ul>
+{% endif %}
+
+<section class="email-body">
+  <h2>Email text</h2>
+  <p>Links and formatting removed. <a href="{{ urls.database("bodies") }}/bodies/{{ primary_key_values[0] }}">See the formatted body with its links</a>.</p>
+  <div id="email-body" data-src="{{ urls.table(database, "email_text") }}.json?unique_id__exact={{ primary_key_values[0]|urlencode }}&_col=clean_body&_shape=array">Loading…</div>
+</section>
+<script>
+(function () {
+  var target = document.getElementById("email-body");
+  fetch(target.getAttribute("data-src"))
+    .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+    .then(function (rows) {
+      // textContent, never innerHTML: the text comes from third-party email.
+      target.textContent = rows.length && rows[0].clean_body ? rows[0].clean_body : "No text stored for this email.";
+    })
+    .catch(function () { target.textContent = "Could not load the text."; });
+})();
+</script>
+{% endblock %}

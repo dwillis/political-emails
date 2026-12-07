@@ -1,0 +1,44 @@
+name: Deploy Search Site
+
+# Redeploys the Datasette app on Fly.io when its code, metadata or templates
+# change, or when the scripts the on-machine update uses change. The databases
+# are not part of the image; they live on the Fly volume (see publish-db.yml).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'datasette/**'
+      - 'scripts/update_search_db.py'
+      - 'scripts/build_db.py'
+      - 'scripts/donation_pilot.py'
+      - 'scripts/utils.py'
+      - 'scripts/committee_utils.py'
+      - 'scripts/committee_extract.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-search
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            datasette
+            scripts
+
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+
+      - name: Deploy
+        working-directory: datasette
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: ./deploy.sh

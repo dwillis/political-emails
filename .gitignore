@@ -31,3 +31,9 @@ state/donation_pilot/
 
 # Generated local entity metadata and model responses.
 metadata/entities/
+
+# Search databases built by scripts/build_db.py
+/emails.db
+/bodies.db
+/datasette/build_scripts/
+/publish_state.json

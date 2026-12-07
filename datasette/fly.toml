@@ -1,0 +1,30 @@
+# Datasette search site for political-emails. Deploy from this directory:
+#   fly deploy
+app = "political-emails-search"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  HF_DATASET = "dpwillis/political-emails-db"
+  DATA_DIR = "/data"
+  PORT = "8080"
+
+# Holds emails.db and bodies.db (~12 GB) plus room for a replacement download.
+[[mounts]]
+  source = "emails_data"
+  destination = "/data"
+  initial_size = "30gb"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+[[vm]]
+  memory = "1gb"
+  cpu_kind = "shared"
+  cpus = 1

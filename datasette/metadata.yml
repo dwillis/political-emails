@@ -1,0 +1,133 @@
+title: Political Fundraising Emails
+description_html: |-
+  <p>Search more than 680,000 political fundraising emails collected since 2015 by
+  <a href="https://github.com/dwillis/political-emails">political-emails</a>.
+  Try the <a href="/emails/search">search form</a>, or browse
+  <a href="/emails/emails">all emails</a> with facets by party, year, committee and sender domain.</p>
+  <p>Committee and party labels are derived from "Paid for by" disclaimers, FEC records and
+  model-assisted matching; they contain errors. Treat them as leads, not findings.</p>
+license: MIT
+source: dwillis/political-emails
+source_url: https://github.com/dwillis/political-emails
+about: Dashboard
+about_url: https://thescoop.org/political-emails/
+
+plugins:
+  datasette-render-markdown:
+    columns:
+      - body
+
+databases:
+  emails:
+    tables:
+      emails:
+        sort_desc: date
+        label_column: subject
+        fts_table: emails_fts
+        fts_pk: rowid
+        facets:
+          - party
+          - year
+          - committee_canonical
+          - domain
+          - disclaimer
+        columns:
+          unique_id: SHA-256 identifier for the email; links to its full page.
+          name: Sender display name (often a candidate or celebrity, not the committee).
+          committee: Committee as written in the disclaimer or inferred.
+          committee_canonical: Committee name after matching to the registry.
+          committee_source: How the committee was found (disclaimer, backfill, llm:*).
+          party_source: How the party label was found.
+          url_count: Number of distinct links in the email.
+          donation_link_count: Links that look like donation asks.
+      email_text:
+        description: Text of each email, kept apart from emails so that table stays small. rowid matches emails.
+        label_column: subject
+        fts_table: emails_fts
+        fts_pk: rowid
+        columns:
+          clean_body: Email text with links, markdown and footer removed.
+      email_urls:
+        description: One row per link. Facet on host, is_donation or year as needed; they are not on by default because the table has millions of rows.
+        columns:
+          url: Full link, kept only for donation links. Other links are mostly tracking redirects; their host and text are kept.
+          anchor_text: Link text in the email; several occurrences are joined with " | ".
+          is_donation: 1 when the link points at a donation platform or its text asks for money.
+          selection_reason: Why the link counts as a donation link (platform, anchor or path).
+      committees:
+        label_column: name
+        facets:
+          - party
+          - type
+        columns:
+          aliases: JSON list of other names the committee appears under.
+      emails_fts:
+        hidden: true
+    queries:
+      search:
+        title: Search emails
+        description_html: |-
+          Words match anywhere in the subject, sender name, body or committee; the 500 newest matches are shown.
+          Leave party or dates blank to include everything. Dates are YYYY-MM-DD.
+          For phrase, AND/OR/NOT and prefix* searches use the
+          <a href="/emails/emails?_searchmode=raw">emails table</a> with <code>_searchmode=raw</code>.
+        sql: |-
+          with newest as (
+            select e.rowid as rid
+            from emails e
+            where e.rowid in (select rowid from emails_fts where emails_fts match escape_fts(:q))
+              and (coalesce(:party, '') = '' or e.party = :party)
+              and (coalesce(:start, '') = '' or e.date >= :start)
+              and (coalesce(:end, '') = '' or e.date < :end)
+            order by e.date desc
+            limit 500
+          )
+          select
+            e.unique_id,
+            substr(e.date, 1, 10) as day,
+            e.name as sender,
+            e.subject,
+            e.committee_canonical as committee,
+            e.party,
+            snippet(emails_fts, 2, '«', '»', '…', 24) as excerpt
+          from emails_fts
+          join emails e on e.rowid = emails_fts.rowid
+          where emails_fts match escape_fts(:q)
+            and emails_fts.rowid in (select rid from newest)
+          order by e.date desc
+      committee_activity:
+        title: Emails per month for a committee
+        description_html: Matches the canonical committee name exactly, as shown in the committee facet.
+        sql: |-
+          select substr(date, 1, 7) as month, count(*) as emails,
+                 sum(donation_link_count > 0) as with_donation_links
+          from emails
+          where committee_canonical = :committee
+          group by month
+          order by month
+      donation_hosts:
+        title: Where donation links point, by year
+        description_html: Hosts of links counted as donation links. Tracking redirects (click.*, ngpvan) hide many real destinations.
+        sql: |-
+          select year, host, count(*) as links, count(distinct unique_id) as emails
+          from email_urls
+          where is_donation = 1
+            and (coalesce(:year, '') = '' or year = cast(:year as integer))
+          group by year, host
+          order by year desc, links desc
+          limit 500
+      sender_names:
+        title: Sender names used by a committee
+        description_html: The display names a committee sends under, such as candidates, surrogates or celebrities.
+        sql: |-
+          select name as sender, count(*) as emails,
+                 min(substr(date, 1, 10)) as first_seen, max(substr(date, 1, 10)) as last_seen
+          from emails
+          where committee_canonical = :committee
+          group by name
+          order by emails desc
+  bodies:
+    tables:
+      bodies:
+        columns:
+          body: Email body converted from HTML to markdown.

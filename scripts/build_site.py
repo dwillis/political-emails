@@ -60,6 +60,9 @@ def party_bucket(party):
     return "unknown"
 
 
+# Datasette search site on Fly.io; see datasette/ and publish-db.yml.
+SEARCH_URL = "https://political-emails-search.fly.dev"
+
 SHARED_CSS = f"""
     :root {{
       --primary: {PRIMARY};
@@ -117,6 +120,20 @@ SHARED_CSS = f"""
     }}
 
     .header-links a:hover {{ border-bottom-color: var(--accent-light); }}
+
+    .search-form {{
+      display: flex; gap: 0.5rem; justify-content: center;
+      max-width: 520px; margin: 0 auto 1rem;
+    }}
+    .search-form input[type=search] {{
+      flex: 1; padding: 0.45rem 0.7rem; font-size: 1rem;
+      border: 1px solid #ccc; border-radius: 4px;
+    }}
+    .search-form button {{
+      padding: 0.45rem 1rem; font-size: 0.95rem; cursor: pointer;
+      border: 1px solid var(--accent-light); border-radius: 4px;
+      background: transparent; color: var(--accent-light);
+    }}
 
     main {{
       max-width: 860px;
@@ -717,6 +734,7 @@ def build_recent(hours=24):
                     continue
                 preview = _clean_preview(rec.get("clean_body") or rec.get("body") or "")
                 records.append({
+                    "id": rec.get("unique_id") or "",
                     "ts": ts.astimezone(timezone.utc).isoformat(),
                     "name": rec.get("name") or "",
                     "email": rec.get("email") or "",
@@ -1095,7 +1113,15 @@ def generate_dashboard_html(stats, download_info, recent_summary):
   <header>
     <h1>Political <span>Email</span> Archive</h1>
     <p>An archive of political fundraising emails from {year_range}, with daily updates.</p>
+    <form class="search-form" action="{SEARCH_URL}/emails/search" method="get">
+      <input type="search" name="q" placeholder="Search every email: subject, sender, text, committee" aria-label="Search emails" required>
+      <input type="hidden" name="party" value="">
+      <input type="hidden" name="start" value="">
+      <input type="hidden" name="end" value="">
+      <button type="submit">Search</button>
+    </form>
     <div class="header-links">
+      <a href="{SEARCH_URL}/emails/emails">Browse &amp; search all emails</a>
       <a href="downloads.html">All Downloads</a>
       <a href="committees.html">Committees</a>
       <a href="sender-mentions.html">Sender mentions</a>
@@ -1226,7 +1252,9 @@ def generate_dashboard_html(stats, download_info, recent_summary):
           line +
         '</summary>' +
         '<div class="email-body">' + preview +
-          '<div class="detail">' + committee + '<span class="sender">' + sender + '</span>' + disc + '</div>' +
+          '<div class="detail">' + committee + '<span class="sender">' + sender + '</span>' + disc +
+            (e.id ? ' <a class="full-email" href="{SEARCH_URL}/emails/emails/' + encodeURIComponent(e.id) + '">Full email</a>' : '') +
+          '</div>' +
         '</div>' +
       '</details>';
     }}

@@ -88,6 +88,72 @@ committee with at least 10 emails in both periods. Mentions are matched before
 the disclaimer and footer, so a committee's own name is not a mention. The
 analysis lives in [`scripts/mention_trend.py`](scripts/mention_trend.py).
 
+### Search Site (Datasette on Fly.io)
+
+Full-text and faceted search over every email runs as a
+[Datasette](https://datasette.io/) app on Fly.io
+(https://political-emails-search.fly.dev); the dashboard's search box and "Full
+email" links point there. Its code, metadata and templates are in
+[`datasette/`](datasette/).
+
+[`scripts/build_db.py`](scripts/build_db.py) builds two SQLite files from `data/`:
+
+- `emails.db` — `emails` (metadata only, kept small so it stays in memory on
+  the server), `email_text` (subject, sender, clean body and committee, same
+  rowid as `emails`), an FTS5 index over `email_text`, `email_urls` (one row
+  per link: year, host, link text, donation flag; the full URL only for
+  donation links) and `committees` from the registry.
+- `bodies.db` — the markdown `body` of each email, read only by single-email
+  pages.
+
+Rows are upserted by `unique_id` and tagged with their day file, so rebuilding
+a day also removes emails that are no longer in it.
+
+```bash
+# Full build (about 2.5 minutes per year of data)
+uv run python scripts/build_db.py
+# Only some days
+uv run python scripts/build_db.py --since 2026-11-01
+uv run python scripts/build_db.py --files-from changed.txt
+# Try it locally
+uvx --with datasette-render-markdown --from 'datasette<1.0' datasette emails.db bodies.db \
+  -m datasette/metadata.yml --template-dir datasette/templates
+```
+
+**How updates flow:** the databases live on a 30 GB Fly volume. The machine
+stops when idle and wakes on the next request. After each daily collection,
+`publish-db.yml` lists the day files changed since the commit recorded in the
+volume's `publish_state.json`, and runs
+[`scripts/update_search_db.py`](scripts/update_search_db.py) on the machine
+over `fly ssh`. It downloads just those files from GitHub and upserts them in
+place while Datasette keeps serving. The `dpwillis/political-emails-db`
+Hugging Face dataset is used only once, to seed an empty volume
+(`datasette/fetch.py`). `deploy-search.yml` redeploys the app (through
+`datasette/deploy.sh`, which copies the update scripts into the image) when
+`datasette/` or those scripts change.
+
+**First-time setup:**
+
+1. Create the `dpwillis/political-emails-db` dataset on Hugging Face.
+2. Create the Fly app and its volume, from `datasette/`:
+   `fly apps create political-emails-search`, then
+   `fly volumes create emails_data --size 30 --region iad -a political-emails-search`.
+3. Add the `FLY_API_TOKEN` repository secret
+   (`fly tokens create deploy -a political-emails-search`).
+4. Build locally and seed the dataset:
+
+```bash
+uv run python scripts/build_db.py
+echo "{\"commit\": \"$(git rev-parse HEAD)\"}" > publish_state.json
+uvx --from huggingface_hub hf upload dpwillis/political-emails-db emails.db --repo-type dataset
+uvx --from huggingface_hub hf upload dpwillis/political-emails-db bodies.db --repo-type dataset
+uvx --from huggingface_hub hf upload dpwillis/political-emails-db publish_state.json --repo-type dataset
+```
+
+5. Deploy: `datasette/deploy.sh`. The first start downloads about 12 GB from
+   the dataset, so the site takes several minutes to come up. After that the
+   dataset is not needed and can be deleted.
+
 ### Committee Enrichment
 
 The `committee` field records which political committee sent each email. It is
@@ -423,7 +489,9 @@ Each line in a JSONL file is a JSON record with these fields:
 
 GitHub Actions runs daily:
 1. **Collect** (10am UTC): Fetches new emails via IMAP, commits to `data/`
-2. **Deploy** (11:30am UTC): Builds the static site and deploys to GitHub Pages
+2. **Publish search database** (after Collect succeeds): applies the day files
+   changed since the last published commit to the databases on the Fly machine
+3. **Deploy** (11:30am UTC): Builds the static site and deploys to GitHub Pages
 
 ## License
 
