@@ -71,6 +71,21 @@ The page has a searchable, sortable table with period and party filters, plus a
 concentration curve and a new-committees chart. The dashboard shows static
 all-time versions of both charts.
 
+Each committee's **Subject lines** link opens `subjects.html` with its full
+archive history. The page loads `subjects/<id>.json` on demand. Use **Exact**
+to compare original strings, **Normalized** (the default) to group case,
+spacing, punctuation and emoji variants, or **Near match** to include one
+word added, removed or replaced. Both phrases must have 4–80 words for a
+word edit. Within each committee the most frequent normalized wording gets
+first choice of direct matches. Variants cannot pull in further variants.
+
+Sort by first or last appearance, emails, distinct days, active months,
+longest gap between uses in days, or number of original variants. Expand
+a subject for monthly counts by wording and links to the underlying emails.
+Dates use the archive's daily files. Blank subjects are excluded. A first
+appearance means the earliest record in this collection. The matching code
+lives in [scripts/subject_lines.py](scripts/subject_lines.py).
+
 The build also writes `domains.html`: the reverse lookup — for a given sender
 domain, the identified committees that have sent from it. It reuses
 `committees.json` and `committee_domains.json` client-side (no new data file).

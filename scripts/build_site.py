@@ -16,6 +16,8 @@ from html import escape
 from pathlib import Path
 
 from utils import DATA_DIR, CONFIG_DIR, count_records
+from build_db import email_id
+import subject_lines
 from committee_utils import committee_group_key
 from committee_registry import load_registry
 import mention_trend
@@ -363,7 +365,7 @@ def _new_committee_tracker():
     return {"committees": {}, "monthly": defaultdict(int)}
 
 
-def _add_committee(tracker, rec, date_key):
+def _add_committee(tracker, rec, date_key, line):
     """Tally one email toward its committee (any record with a committee,
     whether or not it carries a disclaimer)."""
     committee = rec.get("committee")
@@ -379,7 +381,11 @@ def _add_committee(tracker, rec, date_key):
             "first_seen": date_key, "last_seen": date_key,
             "total": 0, "party_counts": defaultdict(int), "sources": Counter(),
             "domains": {},
+            "subjects": [],
         }
+    subject = rec.get("subject")
+    if isinstance(subject, str) and subject.strip():
+        entry["subjects"].append((subject, date_key, email_id(rec, line)))
     entry["variants"][str(committee).strip()] += 1
     if rec.get("committee_fec_id"):
         entry["fec_id"] = rec["committee_fec_id"]
@@ -416,6 +422,7 @@ def _committee_result(tracker):
         counts = entry["party_counts"]
         entries.append((key, {
             "name": _display_name(entry["variants"]),
+            "subject_id": subject_lines.subject_id(key),
             "party": max(PARTY_BUCKETS, key=lambda bucket: counts[bucket]),
             "fec_id": entry["fec_id"],
             "first_seen": entry["first_seen"],
@@ -552,7 +559,7 @@ def compute_stats(years, keyword_patterns=None, tracked_people=None):
                             continue
 
                         _add_sender_mention(sender_tracker, rec, date_key)
-                        _add_committee(committee_tracker, rec, date_key)
+                        _add_committee(committee_tracker, rec, date_key, line)
                         mention_trend.add_record(trend_tracker, rec, date_key, type_of)
 
                         total_records += 1
@@ -593,6 +600,8 @@ def compute_stats(years, keyword_patterns=None, tracked_people=None):
         "keyword_daily": keyword_daily,
         "sender_mentions": _sender_mention_result(tracked_people, sender_tracker),
         "committees": _committee_result(committee_tracker),
+        "subjects": {key: entry["subjects"]
+                     for key, entry in committee_tracker["committees"].items()},
         "mention_trend": mention_trend.build_payload(
             trend_tracker, tracked_people, max(all_dates) if all_dates else None),
         "all_dates": sorted(all_dates),
@@ -1570,7 +1579,7 @@ _COMMITTEES_PAGE_BODY = """<!DOCTYPE html>
   <header>
     <h1>Political <span>Email</span> Archive</h1>
     <p>Which committees send the most political email, and how concentrated it is.</p>
-    <div class="header-links"><a href="index.html">Home</a><a href="downloads.html">All Downloads</a><a href="sender-mentions.html">Sender mentions</a><a href="domains.html">Domains</a><a href="https://github.com/dwillis/political-emails">GitHub</a></div>
+    <div class="header-links"><a href="index.html">Home</a><a href="downloads.html">All Downloads</a><a href="sender-mentions.html">Sender mentions</a><a href="domains.html">Domains</a><a href="subjects.html">Subject lines</a><a href="https://github.com/dwillis/political-emails">GitHub</a></div>
   </header>
   <main>
     <h2>Committees</h2>
@@ -1713,7 +1722,8 @@ function renderTable(totals) {
     const name = c.fec_id ? '<a href="https://www.fec.gov/data/committee/' + encodeURIComponent(c.fec_id) + '/">' + esc(c.name) + '</a>' : esc(c.name);
     const mix = Object.entries(c.sources).map(([k, v]) => k + ': ' + v.toLocaleString()).join(', ');
     const open = openDomains.has(data.committees.indexOf(c));
-    const link = '<a href="#" class="domains-link" data-domains="' + data.committees.indexOf(c) + '">' + (open ? 'Hide domains' : 'Domains') + '</a>';
+    const link = '<a href="#" class="domains-link" data-domains="' + data.committees.indexOf(c) + '">' + (open ? 'Hide domains' : 'Domains') + '</a>'
+      + '<a class="domains-link" href="subjects.html?c=' + encodeURIComponent(c.subject_id) + '">Subject lines</a>';
     return '<tr><td>' + name + link + '</td><td class="party">' + esc(PARTY_NAMES[c.party] || c.party) + '</td><td class="num">' + n.toLocaleString() + '</td><td class="num">' + (100 * n / grand).toFixed(2) + '%</td><td>' + esc(c.first_seen) + '</td><td>' + esc(c.last_seen) + '</td><td title="' + esc(mix) + '">' + esc(dominantSource(c.sources)) + '</td></tr>' + (open ? domainRow(data.committees.indexOf(c)) : '');
   }).join('');
   const more = !showAll && rows.length > ROW_CAP ? '<button class="show-all" id="show-all">Show all ' + rows.length.toLocaleString() + ' committees</button>' : '';
@@ -1758,6 +1768,13 @@ fetch('committees.json').then(r => r.ok ? r.json() : Promise.reject()).then(d =>
 </script>
 </body>
 </html>"""
+
+
+def generate_subjects_html(generated_iso):
+    template = Path(__file__).with_name("subjects.html").read_text()
+    return (template.replace("__CSS__", SHARED_CSS)
+            .replace("__SEARCH_URL__", SEARCH_URL)
+            .replace("__GENERATED__", escape(str(generated_iso)[:16].replace("T", " "))))
 
 
 def generate_committees_html(generated_iso):
@@ -2192,6 +2209,7 @@ def main():
     trend_page.write_text(generate_mention_trend_html(trend["generated_at"]))
     print(f"  Wrote {trend_page}")
 
+    subject_lines.write_histories(DOCS_DIR / "subjects", stats.pop("subjects"))
     committees = stats["committees"]
     committees["generated_at"] = sender_mentions["generated_at"]
     committees["minimum_display_emails"] = COMMITTEES_MIN_EMAILS
@@ -2204,6 +2222,10 @@ def main():
     committees_page = DOCS_DIR / "committees.html"
     committees_page.write_text(generate_committees_html(committees["generated_at"]))
     print(f"  Wrote {committees_page} ({len(committees['committees']):,} committees)")
+
+    subjects_page = DOCS_DIR / "subjects.html"
+    subjects_page.write_text(generate_subjects_html(committees["generated_at"]))
+    print(f"  Wrote {subjects_page}")
 
     domains_page = DOCS_DIR / "domains.html"
     domains_page.write_text(generate_domains_html(committees["generated_at"]))

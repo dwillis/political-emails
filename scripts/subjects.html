@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Subject lines — Political Email Archive</title>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@400;700&display=swap" rel="stylesheet">
+<style>
+__CSS__
+  main { max-width: 1140px; }
+  header { padding: 1.6rem 1rem 1.25rem; }
+  a { color: var(--primary-light); }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 0; background: transparent; }
+  button:disabled { cursor: default; opacity: .45; }
+  input, select, .pager button { padding: .55rem .75rem; border-radius: 5px; background: white; border: 1px solid #b7c5ba; min-width: 0; width: 100%; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+  .controls, .bar, .pager, .key { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+  .controls { align-items: end; }
+  .picker { position: relative; flex: 1 1 18rem; min-width: 0; }
+  #options { position: absolute; z-index: 3; top: 100%; left: 0; width: 100%; max-height: 18rem; overflow: auto; background: white; box-shadow: 0 5px 16px #18332022; border: 1px solid var(--border); }
+  #options button { display: block; padding: .5rem .75rem; width: 100%; text-align: left; overflow-wrap: anywhere; }
+  #options button:hover, #options button[aria-selected=true] { background: #e1efe3; }
+  label, legend { display: block; font-weight: 600; font-size: .86rem; margin-bottom: .25rem; }
+  fieldset { border: 0; min-width: 0; }
+  .modes { display: flex; }
+  .modes label { cursor: pointer; padding: .55rem .9rem; border: 1px solid #b7c5ba; background: white; margin: 0; font-size: 1rem; font-weight: 500; text-align: center; flex: 1; white-space: nowrap; }
+  .modes label:first-child { border-radius: 5px 0 0 5px; }
+  .modes label:last-child { border-radius: 0 5px 5px 0; }
+  .modes label + label { border-left: none; }
+  .modes input { position: absolute; width: 1px; opacity: 0; }
+  .modes label:has(:checked) { background: var(--primary); color: white; border-color: var(--primary); }
+  .modes label:has(:focus-visible) { outline: 3px solid var(--accent); }
+  .hint, small, .pager, .key { font-size: .85rem; color: #505d55; }
+  .hint { margin-top: .55rem; }
+  .bar, .pager { justify-content: space-between; margin: 1.5rem 0 .75rem; }
+  .bar input { max-width: 21rem; font-size: .92rem; }
+  #summary { overflow-wrap: anywhere; flex: 1 1 16rem; }
+  #summary strong { color: var(--primary); }
+  .mobile { display: none; }
+  table { width: 100%; border-collapse: collapse; font-size: .88rem; background: white; font-variant-numeric: tabular-nums; }
+  #results { table-layout: fixed; }
+  #results > thead th { background: #e9efe9; color: var(--primary); font-size: .82rem; }
+  #results > thead th:first-child { width: 34%; text-align: left; }
+  #results > thead th:nth-child(2), #results > thead th:nth-child(3) { width: 11%; }
+  #results > thead button { width: 100%; padding: .65rem .4rem; text-align: inherit; font-weight: 600; }
+  #results > thead button:hover, .toggle:hover { text-decoration: underline; }
+  th, td { text-align: right; }
+  .row td { padding: .72rem .4rem; border-bottom: 1px solid var(--border); }
+  .row td:first-child { text-align: left; }
+  .row:hover, .row.open { background: #f3f7f3; }
+  .toggle { display: flex; gap: .65rem; width: 100%; text-align: left; color: var(--primary); font-weight: 600; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .toggle:before { content: '+'; font-weight: 700; }
+  .open .toggle:before { content: '−'; }
+  .detail { padding: 1rem; text-align: left; background: #f3f7f3; border-bottom: 1px solid #aac1ae; }
+  .key { gap: .35rem; margin-bottom: .55rem; }
+  .key b { color: var(--primary); margin-right: auto; }
+  .key i { display: inline-block; width: .85rem; height: .85rem; border-radius: 2px; }
+  .scroll { overflow: auto; max-height: 28rem; }
+  .heat { width: auto; border-collapse: separate; border-spacing: 2px; background: transparent; font-size: .76rem; line-height: 1.3; }
+  .heat th, .heat td { min-width: 1.85rem; text-align: center; border-radius: 3px; padding: .33rem .1rem; }
+  .heat th:first-child { position: sticky; left: 0; min-width: 14rem; max-width: 20rem; background: #f3f7f3; text-align: left; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .heat small { display: block; font-weight: 400; font-size: .75rem; margin-top: .25rem; }
+  .heat thead { position: sticky; top: 0; z-index: 1; background: #f3f7f3; }
+  .heat thead tr:first-child th + th { background: #e2ebe3; }
+  .v0 { background: #e4e9e5; }
+  .v1 { background: #bee3c3; }
+  .v2 { background: #79bd8b; }
+  .v3 { background: #367949; color: white; }
+  .v4 { background: #143f25; color: white; }
+  mark { color: #613907; background: #ffe5ba; padding: 0 .25rem; }
+  details { margin-top: .8rem; font-size: .86rem; }
+  summary { cursor: pointer; color: var(--primary); font-weight: 600; }
+  .messages { max-height: 16rem; overflow: auto; }
+  .messages a { display: flex; gap: .8rem; padding: .3rem; overflow-wrap: anywhere; }
+  time { flex: none; }
+  .pager { margin-top: .7rem; }
+  .pager button { width: auto; padding: .3rem .75rem; }
+  @media (max-width: 920px) {
+    .mobile { display: flex; align-items: center; gap: .6rem; margin: .7rem 0; font-size: .86rem; }
+    .mobile select { width: auto; flex: 1; }
+    #results, #rows, .detail, .detail-row { display: block; }
+    #results > thead { display: none; }
+    .row { display: grid; grid-template-columns: repeat(7, 1fr); border-bottom: 1px solid var(--border); padding: .5rem; }
+    .row td { text-align: left; font-size: .8rem; padding: .25rem; border: 0; }
+    .row td:first-child { grid-column: 1 / -1; font-size: .95rem; }
+    .row td[data-label]:before { content: attr(data-label); display: block; color: #59675c; font-size: .73rem; }
+  }
+  @media (max-width: 660px) {
+    header h1 { font-size: 1.6rem; }
+    .header-links { gap: .8rem; }
+    main { margin-top: 1rem; }
+    h2 { margin-top: 1rem; }
+    fieldset, .bar input { width: 100%; max-width: none; }
+    .modes label { font-size: .86rem; padding: .55rem .2rem; }
+    .row { grid-template-columns: repeat(6, 1fr); }
+    .row td { grid-column: span 2; }
+    .row td:nth-child(2), .row td:nth-child(3), .row td:nth-child(n+7) { grid-column: span 3; }
+    .detail { padding: .6rem; }
+    .heat th:first-child { min-width: 8rem; max-width: 9rem; }
+    .key b { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Political <span>Email</span> Archive</h1>
+  <nav class="header-links"><a href="index.html">Home</a><a href="committees.html">Committees</a><a href="domains.html">Domains</a><a href="downloads.html">All Downloads</a></nav>
+</header>
+<main>
+  <h2>Subject line explorer</h2>
+  <div class="controls">
+    <div class="picker">
+      <label for="committee">Committee</label>
+      <input id="committee" type="search" role="combobox" aria-expanded="false" aria-controls="options" aria-autocomplete="list" autocomplete="off" placeholder="Search by name or FEC ID" disabled>
+      <div id="options" role="listbox" hidden></div>
+    </div>
+    <fieldset>
+      <legend>Match subjects by</legend>
+      <div class="modes">
+        <label><input type="radio" name="mode" value="exact">Exact</label>
+        <label><input type="radio" name="mode" value="normalized" checked>Normalized</label>
+        <label><input type="radio" name="mode" value="near">Near match</label>
+      </div>
+    </fieldset>
+  </div>
+  <p class="hint" id="method"></p>
+  <div class="bar">
+    <p id="summary" role="status">Loading committees…</p>
+    <input type="search" id="filter" aria-label="Search all subject variants" placeholder="Search all subject variants">
+  </div>
+  <div id="listing" hidden>
+    <label class="mobile">Sort by <select id="sort"></select></label>
+    <table id="results" aria-label="Subject line persistence">
+      <thead><tr id="columns"></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="pager">
+      <button id="prev">← Previous</button>
+      <span id="range"></span>
+      <button id="next">Next →</button>
+    </div>
+  </div>
+  <p class="hint">Expand a subject to see monthly counts and links to individual emails. First and last seen refer to this archive. A gap is the number of days between consecutive appearances. Collection gaps can affect these figures. Blank subjects are excluded.</p>
+</main>
+<footer>Generated __GENERATED__ UTC. Created by <a href="mailto:dpwillis@umd.edu">Derek Willis</a>.</footer>
+<script>
+const $ = id => document.getElementById(id);
+const esc = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => n.toLocaleString('en-US');
+const modes = {
+  exact: 'Only identical subject lines are counted together.',
+  normalized: 'Groups variations in capitalization, spacing, punctuation and emoji. Original wording appears in the heatmap.',
+  near: 'Also groups one added, removed or replaced word in subjects of 4–80 words. Each change is relative to the main wording. Check the highlighted edits for differences in meaning.'
+};
+const columns = {
+  subject: 'Subject line', first: 'First seen', last: 'Last seen', emails: 'Emails',
+  days: 'Days used', months: 'Active months', gap: 'Longest gap (days)', variants: 'Variants'
+};
+const params = new URLSearchParams(location.search);
+const pageSize = 50;
+let mode = Object.hasOwn(modes, params.get('mode')) ? params.get('mode') : 'normalized';
+let committees = [], current, historyRows = [], families = [], visible = [];
+let sortKey = 'emails', direction = -1, page = 0;
+
+function summarize(rows, mode) {
+  const groups = new Map();
+  rows.forEach((row, index) => {
+    const head = mode === 'exact' ? index : row[mode];
+    if (!groups.has(head)) groups.set(head, []);
+    groups.get(head).push(row);
+  });
+  return [...groups].map(([head, lines]) => {
+    const dates = lines.flatMap(line => line.uses.map(([day]) => day)).sort();
+    let gap = 0;
+    for (let i = 1; i < dates.length; i++) {
+      gap = Math.max(gap, (Date.parse(dates[i]) - Date.parse(dates[i - 1])) / 86400000);
+    }
+    return {
+      subject: rows[head].subject, first: dates[0], last: dates.at(-1), emails: dates.length,
+      days: new Set(dates).size, months: new Set(dates.map(day => day.slice(0, 7))).size,
+      gap, variants: lines.length, lines
+    };
+  });
+}
+
+function heatmap(family) {
+  const months = [];
+  for (let d = new Date(family.first.slice(0, 7) + '-01'); d.toISOString().slice(0, 7) <= family.last.slice(0, 7); d.setUTCMonth(d.getUTCMonth() + 1)) {
+    months.push(d.toISOString().slice(0, 7));
+  }
+  const years = new Map();
+  months.forEach(m => years.set(m.slice(0, 4), (years.get(m.slice(0, 4)) || 0) + 1));
+  const names = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+  const legend = ['0','1','2–4','5–9','10+'].map((n,i) => `<i class="v${i}"></i>${n}`).join('');
+  const lines = [...family.lines].sort((a,b) => a.uses[0][0].localeCompare(b.uses[0][0]));
+  const body = lines.map(line => {
+    const counts = new Map();
+    for (const [date] of line.uses) {
+      const month = date.slice(0, 7);
+      counts.set(month, (counts.get(month) || 0) + 1);
+    }
+    const cells = months.map(month => {
+      const n = counts.get(month) || 0;
+      const level = n >= 10 ? 4 : n >= 5 ? 3 : n >= 2 ? 2 : n;
+      return `<td class="v${level}" title="${month} · ${n}" aria-label="${month}, ${n} emails">${n || ''}</td>`;
+    }).join('');
+    const edit = mode === 'near' && line.change ? ` <mark>${esc(line.change)}</mark>` : '';
+    return `<tr><th scope="row">${esc(line.subject)}${edit}<small>${fmt(line.uses.length)} total · first ${line.uses[0][0]}</small></th>${cells}</tr>`;
+  }).join('');
+  const messages = lines.flatMap(line => line.uses.map(([date,id]) => ({date,id,subject:line.subject})))
+    .sort((a,b) => a.date.localeCompare(b.date));
+  return `<div class="key"><b>Emails per month</b>${legend}</div>
+    <small class="scroll-hint" hidden>Scroll sideways for more months →</small>
+    <div class="scroll" tabindex="0" role="region" aria-label="Monthly email counts by original subject">
+      <table class="heat"><thead>
+        <tr><th>Original subject</th>${[...years].map(([y,n]) => `<th colspan="${n}">${y}</th>`).join('')}</tr>
+        <tr><th></th>${months.map(m => `<th scope="col">${names[+m.slice(5)-1]}</th>`).join('')}</tr>
+      </thead><tbody>${body}</tbody></table>
+    </div>
+    <details><summary>View individual emails (${fmt(messages.length)})</summary>
+      <div class="messages">${messages.map(m => `<a href="__SEARCH_URL__/emails/emails/${encodeURIComponent(m.id)}" target="_blank" rel="noopener"><time>${m.date}</time>${esc(m.subject)} ↗</a>`).join('')}</div>
+    </details>`;
+}
+
+function render() {
+  const start = page * pageSize;
+  const end = Math.min(visible.length, start + pageSize);
+  $('listing').hidden = !visible.length;
+  const count = visible.reduce((n, r) => n + r.emails, 0);
+  const unit = mode === 'exact' ? (visible.length === 1 ? 'distinct subject' : 'distinct subjects')
+    : (visible.length === 1 ? 'subject family' : 'subject families');
+  $('summary').innerHTML = `<strong>${esc(current.name)}</strong> · ${fmt(visible.length)} ${unit} · ${fmt(count)} ${count === 1 ? 'email' : 'emails'}`;
+  if (!visible.length) $('summary').append(families.length ? ' — No matching subjects.' : ' — No recorded subjects.');
+  $('prev').disabled = !page;
+  $('next').disabled = end >= visible.length;
+  $('range').textContent = `${fmt(start + 1)}–${fmt(end)} of ${fmt(visible.length)}`;
+  $('sort').value = sortKey + ',' + direction;
+  for (const th of $('columns').children) {
+    const key = th.firstElementChild.dataset.sort;
+    th.setAttribute('aria-sort', key !== sortKey ? 'none' : direction < 0 ? 'descending' : 'ascending');
+    th.firstElementChild.textContent = columns[key] + (key !== sortKey ? '' : direction < 0 ? ' ▼' : ' ▲');
+  }
+  $('rows').innerHTML = visible.slice(start,end).map((r,i) =>
+    `<tr class="row"><td><button class="toggle" data-row="${start+i}" aria-expanded="false">${esc(r.subject)}</button></td>`
+    + Object.entries(columns).slice(1).map(([key,label]) =>
+      `<td data-label="${label}">${key === 'gap' && !r.gap ? '—' : fmt(r[key])}</td>`).join('') + '</tr>'
+  ).join('');
+}
+
+function filterAndSort() {
+  if (!current) return;
+  const query = $('filter').value.trim().toLowerCase();
+  visible = families.filter(f => !query || f.lines.some(line => line.subject.toLowerCase().includes(query)));
+  visible.sort((a,b) => {
+    const x = a[sortKey], y = b[sortKey];
+    const comparison = typeof x === 'string' ? x.localeCompare(y) : x - y;
+    return direction * comparison || b.emails - a.emails || a.subject.localeCompare(b.subject);
+  });
+  page = 0;
+  render();
+}
+
+for (const [key,label] of Object.entries(columns)) {
+  const th = document.createElement('th');
+  th.innerHTML = `<button data-sort="${key}">${label}</button>`;
+  $('columns').append(th);
+  for (const dir of [-1, 1]) $('sort').add(new Option(label + (dir < 0 ? ' ↓' : ' ↑'), key + ',' + dir));
+}
+$('columns').onclick = e => {
+  const key = e.target.dataset.sort;
+  if (!key) return;
+  direction = key === sortKey ? -direction : ['subject','first'].includes(key) ? 1 : -1;
+  sortKey = key;
+  filterAndSort();
+};
+$('sort').onchange = e => {
+  const [key,dir] = e.target.value.split(',');
+  sortKey = key;
+  direction = Number(dir);
+  filterAndSort();
+};
+$('rows').onclick = e => {
+  const button = e.target.closest('.toggle');
+  if (!button) return;
+  const row = button.closest('tr');
+  const opening = row.classList.toggle('open');
+  button.setAttribute('aria-expanded', opening);
+  if (!opening) { row.nextElementSibling.remove(); return; }
+  row.insertAdjacentHTML('afterend', `<tr class="detail-row"><td class="detail" colspan="${Object.keys(columns).length}">${heatmap(visible[button.dataset.row])}</td></tr>`);
+  updateScrollHint(row.nextElementSibling.querySelector('.scroll'));
+};
+function updateScrollHint(scroll) {
+  scroll.previousElementSibling.hidden = scroll.scrollWidth <= scroll.clientWidth;
+}
+window.addEventListener('resize', () => document.querySelectorAll('.scroll').forEach(updateScrollHint));
+$('filter').oninput = filterAndSort;
+function turnPage(delta) {
+  page += delta;
+  render();
+  $('listing').scrollIntoView();
+}
+$('prev').onclick = () => turnPage(-1);
+$('next').onclick = () => turnPage(1);
+
+function updateURL() {
+  params.set('c', current.subject_id);
+  params.set('mode', mode);
+  history.replaceState(null, '', '?' + params);
+}
+$('method').textContent = modes[mode];
+document.querySelectorAll('input[name=mode]').forEach(input => {
+  input.checked = input.value === mode;
+  input.onchange = () => {
+    mode = input.value;
+    $('method').textContent = modes[mode];
+    if (!current) return;
+    updateURL();
+    families = summarize(historyRows, mode);
+    filterAndSort();
+  };
+});
+
+const picker = $('committee'), options = $('options');
+let matches = [], highlighted = -1, request = 0;
+function closeOptions() {
+  options.hidden = true;
+  picker.setAttribute('aria-expanded', 'false');
+  picker.removeAttribute('aria-activedescendant');
+  picker.value = current ? current.name : '';
+}
+function showOptions(query) {
+  const q = query.trim().toLowerCase();
+  matches = committees.filter(c => c.name.toLowerCase().includes(q) || (c.fec_id || '').toLowerCase().includes(q)).slice(0, 30);
+  highlighted = -1;
+  picker.removeAttribute('aria-activedescendant');
+  options.innerHTML = matches.map((c,i) =>
+    `<button type="button" tabindex="-1" role="option" id="option-${i}" data-index="${i}" aria-selected="false">${esc(c.name)} <small>${esc(c.fec_id || c.party)} · ${fmt(c.total)} emails</small></button>`
+  ).join('') || '<p>No matching committees.</p>';
+  options.hidden = false;
+  picker.setAttribute('aria-expanded', 'true');
+}
+picker.onfocus = () => { picker.select(); showOptions(''); };
+picker.onclick = () => { if (options.hidden) { picker.select(); showOptions(''); } };
+picker.oninput = () => showOptions(picker.value);
+picker.onblur = closeOptions;
+options.onmousedown = e => e.preventDefault();
+options.onclick = e => {
+  const option = e.target.closest('[data-index]');
+  if (option) selectCommittee(matches[option.dataset.index]);
+};
+picker.onkeydown = e => {
+  if (e.key === 'Escape') { e.preventDefault(); closeOptions(); picker.select(); return; }
+  if (options.hidden) return;
+  if (e.key === 'Enter' && matches.length) {
+    e.preventDefault();
+    selectCommittee(matches[Math.max(0, highlighted)]);
+  }
+  if (!matches.length || !['ArrowDown','ArrowUp'].includes(e.key)) return;
+  e.preventDefault();
+  if (highlighted >= 0) options.children[highlighted].setAttribute('aria-selected', 'false');
+  highlighted = Math.max(0, Math.min(matches.length - 1, highlighted + (e.key === 'ArrowDown' ? 1 : -1)));
+  const option = options.children[highlighted];
+  option.setAttribute('aria-selected', 'true');
+  picker.setAttribute('aria-activedescendant', option.id);
+  option.scrollIntoView({block:'nearest'});
+};
+
+async function load(path) {
+  const response = await fetch(path);
+  if (!response.ok) throw new Error(path);
+  return response.json();
+}
+async function selectCommittee(committee) {
+  const token = ++request;
+  current = committee;
+  closeOptions();
+  picker.blur();
+  updateURL();
+  $('filter').value = '';
+  $('listing').hidden = true;
+  $('summary').textContent = 'Loading subjects…';
+  historyRows = [];
+  families = [];
+  try {
+    const rows = await load('subjects/' + encodeURIComponent(committee.subject_id) + '.json');
+    if (token !== request) return;
+    historyRows = rows;
+    families = summarize(rows, mode);
+    filterAndSort();
+  } catch {
+    if (token === request) $('summary').textContent = 'Could not load this subject history. Select a committee to try again.';
+  }
+}
+load('committees.json').then(data => {
+  committees = data.committees;
+  picker.disabled = !committees.length;
+  const selected = params.has('c') ? committees.find(c => c.subject_id === params.get('c')) : committees[0];
+  if (selected) selectCommittee(selected);
+  else $('summary').textContent = committees.length ? 'Committee not found. Choose another committee.' : 'No committees available.';
+}).catch(() => { $('summary').textContent = 'Could not load the committee list. Reload to try again.'; });
+</script>
+</body>
+</html>
